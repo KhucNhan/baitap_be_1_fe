@@ -2,56 +2,69 @@
 
 import React, { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-
-interface City {
-  id: number;
-  name: string;
-}
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import CityFormModal, { City } from "@/components/ui/CityFormModal";
+import { useRouter } from "next/navigation";
 
 const CitiesPage = () => {
   const [cities, setCities] = useState<City[]>([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingCity, setEditingCity] = useState<City | null>(null);
-  const [cityName, setCityName] = useState("");
 
-  // Lấy dữ liệu từ backend
-  useEffect(() => {
-    fetch("http://localhost:8668/api/cities")
-      .then((res) => res.json())
-      .then((data) => setCities(data))
-      .catch((err) => console.error(err));
-  }, []);
+  const [deleteCity, setDeleteCity] = useState<City | null>(null);
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
 
-  const handleSaveCity = () => {
-    if (editingCity) {
-      setCities(
-        cities.map((c) =>
-          c.id === editingCity.id ? { ...c, name: cityName } : c
-        )
-      );
-    } else {
-      const newCity: City = {
-        id: Math.max(0, ...cities.map((c) => c.id)) + 1,
-        name: cityName,
-      };
-      setCities([...cities, newCity]);
+  const router = useRouter();
+
+  const fetchCities = async () => {
+    try {
+      const res = await fetch("http://localhost:8668/api/cities");
+      const data = await res.json();
+      setCities(data);
+    } catch (err) {
+      console.error("Failed to load cities", err);
     }
-    setCityName("");
-    setEditingCity(null);
-    setIsModalOpen(false);
   };
 
-  const handleDeleteCity = (id: number) => {
-    setCities(cities.filter((c) => c.id !== id));
+  useEffect(() => {
+    fetchCities();
+  }, []);
+
+  const handleSaveCity = async (data: Partial<City>) => {
+    try {
+      if (editingCity) {
+        await fetch(`http://localhost:8668/api/cities/${editingCity.id}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(data),
+        });
+      } else {
+        await fetch("http://localhost:8668/api/cities", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(data),
+        });
+      }
+      await fetchCities();
+      setIsModalOpen(false);
+      setEditingCity(null);
+    } catch (err) {
+      console.error("Save failed", err);
+    }
+  };
+
+  const handleDeleteCity = async () => {
+    if (!deleteCity) return;
+    try {
+      await fetch(`http://localhost:8668/api/cities/${deleteCity.id}`, {
+        method: "DELETE",
+      });
+      setCities(cities.filter((c) => c.id !== deleteCity.id));
+      setIsDeleteModalOpen(false);
+      setDeleteCity(null);
+    } catch (err) {
+      console.error("Delete failed", err);
+    }
   };
 
   return (
@@ -61,7 +74,6 @@ const CitiesPage = () => {
         <Button
           onClick={() => {
             setEditingCity(null);
-            setCityName("");
             setIsModalOpen(true);
           }}
         >
@@ -80,6 +92,7 @@ const CitiesPage = () => {
               <tr className="border-b">
                 <th className="p-4 text-left">#</th>
                 <th className="p-4 text-left">Name</th>
+                <th className="p-4 text-left">Nation</th>
                 <th className="p-4 text-left">Actions</th>
               </tr>
             </thead>
@@ -88,14 +101,20 @@ const CitiesPage = () => {
                 <tr key={city.id} className="border-b">
                   <td className="p-4">{index + 1}</td>
                   <td className="p-4">{city.name}</td>
+                  <td className="p-4">{city.nation}</td>
                   <td className="p-4">
                     <div className="flex gap-2">
+                      <Button
+                        size="sm"
+                        onClick={() => router.push(`/cities/${city.id}`)}
+                      >
+                        View
+                      </Button>
                       <Button
                         size="sm"
                         variant="outline"
                         onClick={() => {
                           setEditingCity(city);
-                          setCityName(city.name);
                           setIsModalOpen(true);
                         }}
                       >
@@ -104,7 +123,10 @@ const CitiesPage = () => {
                       <Button
                         size="sm"
                         variant="destructive"
-                        onClick={() => handleDeleteCity(city.id)}
+                        onClick={() => {
+                          setDeleteCity(city);
+                          setIsDeleteModalOpen(true);
+                        }}
                       >
                         Delete
                       </Button>
@@ -117,28 +139,38 @@ const CitiesPage = () => {
         </CardContent>
       </Card>
 
-      {isModalOpen && (
+      {/* Modal Add/Edit */}
+      <CityFormModal
+        isOpen={isModalOpen}
+        onClose={() => {
+          setIsModalOpen(false);
+          setEditingCity(null);
+        }}
+        city={editingCity}
+        onSave={handleSaveCity}
+      />
+
+      {/* Modal Xác nhận xóa */}
+      {isDeleteModalOpen && deleteCity && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4">
-          <Card className="w-full max-w-md">
+          <Card className="w-full max-w-sm">
             <CardHeader>
-              <CardTitle>{editingCity ? "Edit City" : "Add City"}</CardTitle>
+              <CardTitle>Confirm Delete</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="cityName">City Name</Label>
-                <Input
-                  id="cityName"
-                  value={cityName}
-                  onChange={(e) => setCityName(e.target.value)}
-                  placeholder="Enter city name"
-                />
-              </div>
+              <p>Are you sure you want to delete <strong>{deleteCity.name}</strong>?</p>
               <div className="flex justify-end gap-2">
-                <Button variant="outline" onClick={() => setIsModalOpen(false)}>
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setIsDeleteModalOpen(false);
+                    setDeleteCity(null);
+                  }}
+                >
                   Cancel
                 </Button>
-                <Button onClick={handleSaveCity}>
-                  {editingCity ? "Update" : "Create"}
+                <Button variant="destructive" onClick={handleDeleteCity}>
+                  Delete
                 </Button>
               </div>
             </CardContent>

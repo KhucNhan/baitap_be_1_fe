@@ -72,17 +72,9 @@ export default function HomePage() {
             <CardDescription>Quick access to key features</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <Button className="w-full justify-start" variant="outline">
-              🏠 Manage Homestays
-            </Button>
+          
             <Button className="w-full justify-start" variant="outline">
               🏙️ Manage Cities
-            </Button>
-            <Button className="w-full justify-start" variant="outline">
-              📊 View Reports
-            </Button>
-            <Button className="w-full justify-start" variant="outline">
-              📅 Calendar View
             </Button>
           </CardContent>
         </Card>

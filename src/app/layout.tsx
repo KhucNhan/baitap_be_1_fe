@@ -24,12 +24,6 @@ export default function RootLayout({
             <Link href="/cities" className="hover:text-blue-600">
               🏙️ Cities
             </Link>
-            <Link href="/homestays" className="hover:text-blue-600">
-              🏠 Homestays
-            </Link>
-            <Link href="/reports" className="hover:text-blue-600">
-              📑 Reports
-            </Link>
           </nav>
         </aside>
 
